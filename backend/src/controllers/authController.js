@@ -17,13 +17,14 @@ export async function register(req, res) {
 
   const name = req.body.name.trim();
   const email = req.body.email.trim().toLowerCase();
+  const role = req.body.role ?? "student";
   const existingUser = await findByEmail(email);
   if (existingUser) {
     throw new AppError("Email already registered", 409);
   }
 
   const passwordHash = await bcrypt.hash(req.body.password, 10);
-  const user = await createUser({ name, email, passwordHash });
+  const user = await createUser({ name, email, passwordHash, role });
   res.status(201).json({ message: "Registered successfully", user });
 }
 
@@ -64,4 +65,3 @@ export function logout(_req, res) {
 export function getCurrentUser(req, res) {
   res.json({ user: req.user });
 }
-
