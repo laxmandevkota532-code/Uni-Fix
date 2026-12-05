@@ -1,15 +1,125 @@
 {
   "info": {
     "name": "Uni-Fix Sprint 1 - JWT Authentication",
-    "description": "Register, log in, read the protected current-user route, and log out. Postman stores the HTTP-only token cookie in its cookie jar.",
+    "description": "Register, log in, read the protected current-user route, and log out. The collection checks each response and keeps the login cookie.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [{"key":"baseUrl","value":"http://localhost:8000"}],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "testEmail", "value": "" },
+    { "key": "testPassword", "value": "SecurePass123" }
+  ],
   "item": [
-    {"name":"Health check","request":{"method":"GET","url":"{{baseUrl}}/api/health"}},
-    {"name":"Register student","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"name\": \"Test Student\",\n  \"email\": \"student@example.com\",\n  \"password\": \"SecurePass123\",\n  \"role\": \"student\"\n}","options":{"raw":{"language":"json"}}},"url":"{{baseUrl}}/api/auth/register"}},
-    {"name":"Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"email\": \"student@example.com\",\n  \"password\": \"SecurePass123\"\n}","options":{"raw":{"language":"json"}}},"url":"{{baseUrl}}/api/auth/login"}},
-    {"name":"Current user (requires login)","request":{"method":"GET","url":"{{baseUrl}}/api/auth/me"}},
-    {"name":"Logout","request":{"method":"POST","url":"{{baseUrl}}/api/auth/logout"}}
+    {
+      "name": "Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health check returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('API reports healthy', function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" }
+    },
+    {
+      "name": "Register student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Registration returns 201', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('New account has the student role', function () { pm.expect(body.user.role).to.eql('student'); });",
+              "pm.collectionVariables.set('testEmail', body.user.email);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test Student\",\n  \"email\": \"{{$randomEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"role\": \"student\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Login sets an auth cookie', function () { pm.expect(pm.response.headers.get('Set-Cookie')).to.include('token='); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Current user (requires login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Current-user route returns 200 after login', function () { pm.response.to.have.status(200); });",
+              "pm.test('Current-user response belongs to the registered student', function () { pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get('testEmail')); });"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Logout returns 200', function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout" }
+    },
+    {
+      "name": "Current user after logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Protected route returns 401 after logout', function () { pm.response.to.have.status(401); });"]
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    }
   ]
 }
+
