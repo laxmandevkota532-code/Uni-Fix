@@ -1,0 +1,36 @@
+import "dotenv/config";
+import cookieParser from "cookie-parser";
+import express from "express";
+import { initializeDatabase } from "./src/config/initDb.js";
+import { errorHandler } from "./src/middleware/errorHandler.js";
+import { notFound } from "./src/middleware/notFound.js";
+import authRoutes from "./src/routes/authRoutes.js";
+
+const app = express();
+const port = Number(process.env.PORT) || 8000;
+
+app.use(express.json());
+app.use(cookieParser());
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", message: "Uni-Fix API is healthy" });
+});
+
+app.use("/api/auth", authRoutes);
+app.use(notFound);
+app.use(errorHandler);
+
+async function startServer() {
+  try {
+    await initializeDatabase();
+    app.listen(port, () => {
+      console.log(`Uni-Fix API listening on http://localhost:${port}`);
+    });
+  } catch (error) {
+    console.error("Could not start the Uni-Fix API:", error.message);
+    process.exitCode = 1;
+  }
+}
+
+startServer();
+
